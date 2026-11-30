@@ -1,26 +1,64 @@
 <?php
-// src/Core/Router.php — минимальный роутер GET/POST
+namespace App\Core;
+
 final class Router
 {
-    private array $routes = ['get' => [], 'post' => []];
+    private array $routes = [];
 
-    public function get(string $pattern, array $handler): void  { $this->routes['get'][$pattern]  = $handler; }
-    public function post(string $pattern, array $handler): void { $this->routes['post'][$pattern] = $handler; }
-
-    public function dispatch(string $method, string $path): void
+    public function get(string $path, array $handler): void
     {
-        $method = strtolower($method);
-        foreach ($this->routes[$method] as $pattern => $handler) {
-            // Заменяем {id} на регулярное выражение для чисел
-            $regex = '#^' . preg_replace('#\{([a-z_]+)\}#', '(?P<$1>[0-9]+)', $pattern) . '$#';
-            if (preg_match($regex, $path, $m)) {
-                $args = array_filter($m, 'is_string', ARRAY_FILTER_USE_KEY);
-                [$class, $action] = $handler;
-                (new $class())->$action(...array_values($args));
+        $this->routes[] = ['method' => 'GET', 'path' => $path, 'handler' => $handler, 'regex' => $this->toRegex($path)];
+    }
+
+    public function post(string $path, array $handler): void
+    {
+        $this->routes[] = ['method' => 'POST', 'path' => $path, 'handler' => $handler, 'regex' => $this->toRegex($path)];
+    }
+
+    private function toRegex(string $path): string
+    {
+        // Превращаем /restaurants/{id} в регулярное выражение #^/restaurants/(?P<id>\d+)$#
+        $pattern = preg_replace('#\{(\w+)\}#', '(?P<$1>\d+)', $path);
+        return '#^' . $pattern . '$#';
+    }
+
+    public function dispatch(string $method, string $uri): void
+    {
+        $path = parse_url($uri, PHP_URL_PATH);
+        // Убираем базовый путь, если запускаем через XAMPP в подпапке
+        $basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
+        if ($basePath && str_starts_with($path, $basePath)) {
+            $path = substr($path, strlen($basePath));
+        }
+        $path = $path ?: '/';
+
+        $allowedMethods = [];
+        foreach ($this->routes as $route) {
+            if (preg_match($route['regex'], $path, $matches)) {
+                if ($route['method'] !== $method) {
+                    $allowedMethods[] = $route['method'];
+                    continue;
+                }
+                // Извлекаем только именованные параметры (например, 'id' => '2')
+                $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
+                $params = array_map('intval', $params);
+
+                [$class, $action] = $route['handler'];
+                (new $class())->$action(...array_values($params));
                 return;
             }
         }
+
+        if (!empty($allowedMethods)) {
+            http_response_code(405);
+            header('Allow: ' . implode(', ', array_unique($allowedMethods)));
+            echo '405 Method Not Allowed';
+            return;
+        }
+
+        // Если маршрут не найден
         http_response_code(404);
-        echo 'Страница не найдена';
+        $view = new View(BASE_PATH . '/views');
+        echo $view->render('errors/404', ['title' => 'Страница не найдена']);
     }
 }

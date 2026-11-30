@@ -1,0 +1,9 @@
+/vendor/
+/config/config.php
+.env
+.phpunit.cache/
+.phpunit.result.cache
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini

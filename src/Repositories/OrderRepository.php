@@ -1,4 +1,9 @@
 <?php
+namespace App\Repositories;
+
+use App\Core\Database;
+use PDO;
+
 // src/Repositories/OrderRepository.php — отчёты и проверка FK
 final class OrderRepository
 {

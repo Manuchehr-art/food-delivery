@@ -1,4 +1,11 @@
 <?php
+namespace App\Controllers;
+
+use App\Core\View;
+use App\Repositories\MenuItemRepository;
+use App\Repositories\OrderRepository;
+use App\Repositories\RestaurantRepository;
+
 // src/Controllers/MenuItemController.php — CRUD блюд (главная сущность Болаззат)
 final class MenuItemController
 {
@@ -22,27 +29,22 @@ final class MenuItemController
         $filters = [
             'q'             => (string)($_GET['q'] ?? ''),
             'restaurant_id' => (int)($_GET['restaurant_id'] ?? 0),
-            'is_active'     => isset($_GET['is_active']) && $_GET['is_active'] !== '' 
-                ? (string)$_GET['is_active'] 
-                : '',
+            'is_active'     => isset($_GET['is_active']) && $_GET['is_active'] !== ''
+                ? (string)$_GET['is_active']
+                : '1',
             'category'      => (string)($_GET['category'] ?? ''),
         ];
-        $page   = (int)($_GET['page'] ?? 1);
-        $result = $this->items->paginate($filters, $page, self::PER_PAGE);
+        $page   = max(1, (int)($_GET['page'] ?? 1));
+        $result = $this->items->paginate($filters, $page, 24);
 
-        echo $this->view->render('layouts/main', [
-            'title'   => 'Меню — блюда',
-            'content' => $this->view->render('menu-items/index', [
-                'e'           => fn($s) => $this->view->e($s),
-                'url'         => fn($p) => $this->view->url($p),
-                'result'      => $result,
-                'filters'     => $filters,
-                'restaurants' => $this->restaurants->all(),
-                'categories'  => array_values(array_unique(
-                    array_column($this->restaurants->all(), 'category')
-                )),
-            ]),
-        ]);
+        echo $this->view->render('menu-items/index', [
+            'title'       => 'Меню — Ҳамаи таомҳо',
+            'active'      => 'menu',
+            'result'      => $result,
+            'filters'     => $filters,
+            'restaurants' => $this->restaurants->findAll(),
+            'categories'  => $this->restaurants->getCategories(),
+        ], 'layout');
     }
 
     /** GET /menu-items/create — пустая форма */

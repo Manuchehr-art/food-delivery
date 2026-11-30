@@ -1,4 +1,6 @@
 <?php
+namespace App\Core;
+use PDO;
 // src/Core/Database.php — одно PDO-соединение на весь запрос
 final class Database
 {

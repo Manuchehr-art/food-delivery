@@ -1,4 +1,9 @@
 <?php
+namespace App\Repositories;
+
+use App\Core\Database;
+use PDO;
+
 // src/Repositories/MenuItemRepository.php — CRUD блюд
 final class MenuItemRepository
 {
@@ -33,8 +38,11 @@ final class MenuItemRepository
         $q = trim((string)($f['q'] ?? ''));
         if ($q !== '') {
             // Экранируем спецсимволы LIKE: поиск строки «%» ищет процент, а не «всё подряд»
-            $conditions[] = '(m.name LIKE :q OR m.description LIKE :q)';
-            $params[':q'] = '%' . addcslashes($q, '%_\\') . '%';
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $conditions[] = '(m.name LIKE :q1 OR m.description LIKE :q2 OR r.name LIKE :q3)';
+            $params[':q1'] = $like;
+            $params[':q2'] = $like;
+            $params[':q3'] = $like;
         }
 
         if (!empty($f['restaurant_id'])) {
@@ -74,7 +82,7 @@ final class MenuItemRepository
         $page  = min(max(1, $page), $pages);
 
         // 3) LIMIT/OFFSET через PARAM_INT — надёжно при любых настройках PDO
-        $sql = self::SELECT . "{$where} ORDER BY m.id DESC LIMIT :limit OFFSET :offset";
+        $sql = self::SELECT . " {$where} ORDER BY m.id DESC LIMIT :limit OFFSET :offset";
         $stmt = $this->db->prepare($sql);
         foreach ($params as $name => $value) {
             $stmt->bindValue($name, $value);
